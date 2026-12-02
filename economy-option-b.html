@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TurnCraft · 3 High-Craft Options per Screen (D1–D4)</title>
+<style>
+@font-face { font-family: "TiroKannada"; src: url("./fonts/tiro_kannada.ttf") format("truetype"); }
+@font-face { font-family: "AnekKannada"; src: url("./fonts/anek_kannada_400.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: "AnekKannada"; src: url("./fonts/anek_kannada_700.ttf") format("truetype"); font-weight: 700; }
+:root {
+  --paper: #F7EDD9; --paperCell: #F0E5D2; --paperHi: #FFFBF0;
+  --ink: #2A1E14; --sub: #6F5C4A; --wood: #3B2A1D;
+  --peacock: #0F6F8C; --marigold: #FFB52E; --green: #3E9A62; --red: #B63A2E;
+  --serif: "TiroKannada", Georgia, serif; --ui: "AnekKannada", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 22px 22px 96px; background: #141317; color: #ece7dc; font-family: var(--ui); }
+.wrap { max-width: 1180px; margin: 0 auto; }
+
+.hero {
+  background: #1d1c23; border: 1px solid #32303d; border-radius: 16px; padding: 20px 24px; margin-bottom: 24px;
+}
+.hero h1 { margin: 0 0 6px; font-family: var(--serif); font-size: 26px; color: #F7EDD9; }
+.hero p { margin: 0; color: #c4bca9; font-size: 14px; line-height: 1.55; max-width: 900px; }
+
+.sec {
+  background: #1d1c23; border: 1px solid #32303d; border-radius: 18px; padding: 18px 20px 22px; margin-bottom: 28px;
+}
+.sec.picked { border-color: var(--green); box-shadow: 0 0 0 2px rgba(62,154,98,0.28); }
+.sec-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.stitle { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.code { background: var(--marigold); color: var(--ink); font-family: monospace; font-weight: 900; font-size: 13.5px; padding: 4px 9px; border-radius: 7px; }
+.stitle h2 { margin: 0; font-size: 18px; color: #fff; }
+.picked-tag { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 99px; background: #1e3828; color: #8ee8a7; border: 1px solid #326344; display: none; }
+.sec.picked .picked-tag { display: inline-block; }
+
+.mode-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; background: #131218; border: 1px solid #3b3847; border-radius: 9px; padding: 3px; gap: 3px; }
+.seg button {
+  border: none; background: transparent; color: #aaa; font-family: var(--ui); font-weight: 700;
+  font-size: 12px; padding: 6px 12px; border-radius: 6px; cursor: pointer;
+}
+.seg button:hover { color: #fff; }
+.seg button.active { background: var(--peacock); color: #fff; }
+.seg button.active.before { background: #4a4658; color: #fff; }
+.pick-btn {
+  border: 1px solid #484654; background: #292833; color: #e2dac9; font-family: var(--ui); font-weight: 700;
+  font-size: 12.5px; padding: 6px 14px; border-radius: 8px; cursor: pointer;
+}
+.pick-btn:hover { background: #363544; color: #fff; }
+.pick-btn.on { background: var(--green); border-color: #54bd7d; color: #fff; }
+
+/* Exact 1280x640 Unity Stage */
+.frame-outer {
+  width: 100%; aspect-ratio: 2 / 1; position: relative; overflow: hidden;
+  border-radius: 12px; border: 2px solid #3a3644; box-shadow: 0 18px 44px rgba(0,0,0,0.62);
+  background: #100c09;
+}
+.stage {
+  width: 1280px; height: 640px; position: absolute; top: 0; left: 0;
+  transform-origin: 0 0; overflow: hidden; user-select: none;
+}
+.stage > img.base { position: absolute; inset: 0; width: 1280px; height: 640px; display: block; pointer-events: none; }
+.opt-layer { position: absolute; inset: 0; display: none; }
+.opt-layer.show { display: block; }
+
+/* 3 Option Comparison Cards below stage */
+.opt-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+@media (max-width: 820px) { .opt-cards { grid-template-columns: 1fr; } }
+.ocard {
+  background: #141319; border: 1.5px solid #2b2936; border-radius: 11px; padding: 11px 13px;
+  cursor: pointer; transition: border-color 0.14s ease;
+}
+.ocard:hover { border-color: #4f4b63; }
+.ocard.viewing { border-color: var(--peacock); background: #171b20; }
+.ocard.winner { border-color: var(--green); }
+.ocard .oh { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.ocard .ot { font-size: 13px; font-weight: 700; color: #F7EDD9; }
+.ocard .ob { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: #262532; color: #b9b2c8; }
+.ocard.viewing .ob { background: var(--peacock); color: #fff; }
+.ocard.winner .ob { background: var(--green); color: #fff; }
+.ocard p { margin: 0; font-size: 12px; color: #b5ad9e; line-height: 1.44; }
+
+/* Shared TurnCraft UI primitives */
+.rcoin {
+  display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
+  border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FFE07D, #E29E1C);
+  border: 1.5px solid #8A5908; color: #4A2D04; font-size: 11px; font-weight: 900; flex-shrink: 0;
+}
+.rcoin.sm { width: 16px; height: 16px; font-size: 9.5px; }
+.u-btn {
+  border-radius: 10px; height: 40px; padding: 0 26px; font-family: var(--ui); font-weight: 700; font-size: 14px;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+}
+.u-btn.wood { background: var(--wood); color: #F7EDD9; border: 1.5px solid #23160D; }
+.u-btn.marigold { background: var(--marigold); color: var(--ink); border: 1.5px solid #3A2516; }
+.u-btn.paper { background: var(--paperCell); color: var(--ink); border: 1.5px solid rgba(42,30,20,0.3); }
+
+/* ================= D1: COUNTER (07_offer.png) ================= */
+.d1-speech {
+  position: absolute; left: 454px; top: 281px; width: 452px; height: 69px;
+  background: #FFFBF0; border-radius: 10px; padding: 9px 15px; display: flex; flex-direction: column; justify-content: center;
+}
+.d1-speech .spk { font-size: 10px; color: #8A7A68; letter-spacing: 0.5px; }
+.d1-speech .say { font-size: 13.5px; color: var(--ink); line-height: 1.35; margin-top: 2px; }
+.d1-speech .say b { color: var(--peacock); }
+.d1-strip {
+  position: absolute; left: 363px; top: 362px; width: 547px; height: 65px;
+  background: var(--paper); display: grid; grid-template-columns: 175px 158px 192px; gap: 11px;
+}
+.d1-cell {
+  background: var(--paperCell); border: 1px solid rgba(42,30,20,0.22); border-radius: 10px;
+  padding: 8px 12px; position: relative; display: flex; flex-direction: column; justify-content: center;
+}
+.d1-cell .k { font-size: 9.5px; color: #7C6A58; letter-spacing: 0.4px; }
+.d1-cell .v { font-size: 15.5px; font-weight: 700; color: var(--ink); margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+.d1-cell .v.boost { color: var(--peacock); }
+.mini-pill {
+  position: absolute; right: 7px; top: 7px; border: 1px solid rgba(15,111,140,0.4);
+  background: #FFFBF0; color: var(--peacock); border-radius: 99px; padding: 2px 8px;
+  font-family: var(--ui); font-size: 10.5px; font-weight: 700; cursor: pointer;
+}
+.mini-pill.on { background: var(--peacock); color: #FFFBF0; border-color: var(--peacock); }
+.d1-whisper {
+  position: absolute; left: 363px; top: 427px; width: 547px; height: 24px;
+  background: var(--paper); display: flex; align-items: center; justify-content: center;
+  font-size: 11.5px; color: var(--sub);
+}
+.d1-whisper b { color: var(--peacock); margin: 0 3px; }
+.d1-btns {
+  position: absolute; left: 472px; top: 448px; width: 336px; height: 55px;
+  background: var(--paper); display: flex; align-items: center; justify-content: center; gap: 14px;
+}
+
+/* D1-B: Muttu Reply Bubbles (conversational counter) */
+.d1b-muttu-row {
+  position: absolute; left: 363px; top: 356px; width: 547px; height: 92px;
+  background: var(--paper); display: flex; flex-direction: column; justify-content: space-between;
+}
+.d1b-summary {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--paperCell); border: 1px solid rgba(42,30,20,0.18); border-radius: 10px;
+  padding: 6px 14px; font-size: 13.5px; color: var(--ink);
+}
+.d1b-summary b { color: var(--ink); }
+.d1b-replies { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.muttu-chip {
+  background: #FFFBF0; border: 1.5px solid var(--peacock); color: var(--peacock);
+  border-radius: 14px 14px 3px 14px; padding: 7px 13px; font-family: var(--serif);
+  font-size: 13.5px; cursor: pointer; box-shadow: 0 3px 8px rgba(15,111,140,0.12);
+}
+.muttu-chip.on { background: var(--peacock); color: #FFFBF0; }
+.muttu-av {
+  width: 34px; height: 34px; border-radius: 50%; background: #D98B38; border: 2px solid var(--wood);
+  color: #2A1E14; font-weight: 900; font-size: 12px; display: flex; align-items: center; justify-content: center;
+}
+
+/* D1-C: Wax Seal + Wood Swatch (zero-text tactile) */
+.wax-btn {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  width: 36px; height: 36px; border-radius: 50%; border: 2px dashed rgba(182,58,46,0.55);
+  background: #FBF4E2; color: #B63A2E; font-weight: 900; font-size: 14px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; transition: all 0.16s ease;
+}
+.wax-btn.on {
+  border: 2px solid #7E1E16; background: radial-gradient(circle at 35% 30%, #D94D3D, #9E261C);
+  color: #FCE9C8; box-shadow: 0 4px 10px rgba(158,38,28,0.45); transform: translateY(-50%) rotate(-8deg) scale(1.06);
+}
+.swatch-btn {
+  position: absolute; right: 9px; top: 50%; transform: translateY(-50%);
+  width: 34px; height: 34px; border-radius: 50%; border: 2px solid #6E4715;
+  background: repeating-radial-gradient(circle at 40% 40%, #C9913B 0 4px, #A87022 4px 7px);
+  cursor: pointer; position: absolute; box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+}
+.swatch-btn .cnt {
+  position: absolute; right: -5px; bottom: -4px; background: var(--wood); color: #F7EDD9;
+  font-size: 9.5px; font-weight: 700; padding: 1px 4px; border-radius: 99px;
+}
+.swatch-btn.on { box-shadow: 0 0 0 3px var(--peacock); }
+
+/* ================= D2: LOG YARD (25_depot_wood.png) ================= */
+.d2-cash {
+  position: absolute; right: 16px; top: 14px; height: 34px; min-width: 96px;
+  background: #FFFBF0; border-radius: 99px; padding: 0 14px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  font-size: 14px; font-weight: 700; color: var(--ink);
+}
+.d2-twine { position: absolute; left: 562px; top: 306px; width: 158px; height: 126px; cursor: pointer; }
+.d2-tag {
+  position: absolute; left: 566px; top: 423px; width: 152px; height: 42px;
+  background: #EFE4CE; border: 1.5px solid #B63A2E; border-radius: 5px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,0.28);
+}
+.d2-tag .t1 { font-family: var(--serif); font-size: 12.5px; color: var(--ink); line-height: 1.1; }
+.d2-tag .t2 { font-size: 10.5px; font-weight: 700; color: #B63A2E; line-height: 1.1; }
+.d2-slip {
+  position: absolute; right: 18px; bottom: 18px; width: 296px;
+  background: var(--paper); color: var(--ink); border-radius: 16px; padding: 14px 16px;
+  box-shadow: 0 14px 34px rgba(0,0,0,0.45), inset 0 -3px 0 rgba(42,30,20,0.18);
+  border: 1px solid rgba(42,30,20,0.16);
+}
+.d2-slip h4 { margin: 0; font-family: var(--serif); font-size: 18px; color: var(--ink); }
+.d2-slip .sub { font-size: 11.5px; color: var(--sub); margin: 2px 0 10px; }
+.d2-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.d2-opt {
+  background: var(--paperCell); border: 1.5px solid rgba(42,30,20,0.2); border-radius: 9px;
+  padding: 7px 8px; text-align: center; cursor: pointer;
+}
+.d2-opt.on { background: #FFFBF0; border-color: var(--peacock); }
+.d2-opt .a { font-size: 12px; font-weight: 700; color: var(--ink); display: block; }
+.d2-opt .b { font-size: 11px; color: var(--sub); display: block; }
+.d2-opt.on .b { color: var(--green); font-weight: 700; }
+
+/* D2-B: Chalk Slate + Existing 3D Bucket Offcut Mystery Bin */
+.chalk-slate {
+  position: absolute; left: 50%; top: 18px; transform: translateX(-50%);
+  background: #232825; color: #F2ECE0; border: 4px solid #5C3D24; border-radius: 8px;
+  padding: 6px 18px; box-shadow: 0 8px 20px rgba(0,0,0,0.45);
+  font-family: var(--serif); font-size: 14px; display: flex; align-items: center; gap: 14px;
+}
+.chalk-slate b { color: #FFD27A; }
+.bucket-tag {
+  position: absolute; right: 16px; bottom: 132px; width: 226px;
+  background: var(--paper); color: var(--ink); border-radius: 14px; padding: 11px 14px;
+  box-shadow: 0 12px 28px rgba(0,0,0,0.42); border: 1.5px solid #B63A2E; cursor: pointer;
+}
+.bucket-tag::after {
+  content: ""; position: absolute; bottom: -9px; right: 44px; width: 14px; height: 14px;
+  background: var(--paper); border-right: 1.5px solid #B63A2E; border-bottom: 1.5px solid #B63A2E;
+  transform: rotate(45deg);
+}
+.bucket-tag .bt { font-family: var(--serif); font-size: 16px; color: var(--ink); }
+.bucket-tag .bs { font-size: 11.5px; color: var(--sub); margin: 2px 0 8px; }
+
+/* ================= D3: DELIVERY CARD (16_delivery_sheet.png) ================= */
+.d3-stars {
+  position: absolute; left: 312px; top: 374px; width: 192px; height: 50px;
+  background: var(--paper); display: flex; align-items: center; justify-content: center; gap: 10px;
+}
+.d3-star { font-size: 32px; background: none; border: none; padding: 0; cursor: pointer; color: #DDD0B5; line-height: 1; }
+.d3-star.lit { color: var(--marigold); text-shadow: 0 1px 0 #8F5B09; }
+.d3-paid {
+  position: absolute; left: 520px; top: 344px; width: 446px; height: 82px;
+  background: var(--paper); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+}
+.d3-tally { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 15px; color: var(--ink); }
+.d3-tally .big { font-size: 21px; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; }
+.d3-tally .plus { color: var(--green); font-weight: 700; font-size: 13.5px; }
+.d3-tally .minus { color: var(--red); font-weight: 700; font-size: 13.5px; }
+.d3-tally .eq { color: var(--peacock); font-weight: 700; font-size: 16px; border-left: 1.5px solid rgba(42,30,20,0.2); padding-left: 10px; }
+
+/* D3-B: Visual Profit Bar + Coin Stack (zero table) */
+.coin-bar-wrap { width: 390px; }
+.coin-bar { height: 14px; border-radius: 99px; overflow: hidden; display: flex; background: #EAE0CA; box-shadow: inset 0 1px 2px rgba(0,0,0,0.18); }
+.cb-wood { background: #C85A4B; }
+.cb-earn { background: #E9A825; }
+.cb-tip { background: #3E9A62; }
+.cb-labels { display: flex; justify-content: space-between; font-size: 11.5px; margin-top: 6px; color: var(--ink); }
+
+/* D3-C: Hold for Jatre Ribbon on 3★ */
+.jatre-ribbon {
+  position: absolute; left: 298px; top: 192px; background: #FFB52E; color: #2A1E14;
+  font-size: 11px; font-weight: 900; padding: 3px 10px; border-radius: 0 99px 99px 0;
+  box-shadow: 0 3px 8px rgba(0,0,0,0.35); border: 1.5px solid #3A2516; border-left: none;
+}
+.d3c-btns {
+  position: absolute; left: 430px; top: 504px; width: 420px; height: 50px;
+  background: var(--paper); display: flex; align-items: center; justify-content: center; gap: 12px;
+}
+
+/* ================= D4: BANK LOAN (30_sheet_LedgerSheet.png) ================= */
+.d4-hud-ring {
+  position: absolute; left: 185px; top: 10px; width: 215px; height: 55px;
+  border-radius: 10px; border: 2px solid var(--marigold); box-shadow: 0 0 14px rgba(255,181,46,0.45); pointer-events: none;
+}
+.d4-bar {
+  position: absolute; left: 364px; top: 190px; width: 552px; height: 38px;
+  background: var(--paper); display: flex; flex-direction: column; justify-content: center;
+}
+.d4-track { height: 7px; background: #EAE0CA; border-radius: 4px; overflow: hidden; display: flex; }
+.d4-done { height: 100%; background: var(--green); }
+.d4-prev { height: 100%; background: #9AD7A9; transition: width 0.15s ease; }
+.d4-lbls { display: flex; justify-content: space-between; font-size: 11px; color: var(--sub); margin-top: 5px; }
+.d4-pay {
+  position: absolute; left: 364px; top: 446px; width: 552px; height: 110px;
+  background: var(--paper); display: flex; flex-direction: column; align-items: center; justify-content: center;
+}
+.d4-stamp {
+  position: absolute; right: 386px; top: 146px; border: 3px solid #B63329; color: #B63329;
+  font-weight: 900; font-size: 15px; letter-spacing: 1.6px; padding: 4px 10px; border-radius: 5px;
+  transform: rotate(-10deg) scale(1.5); opacity: 0; transition: all 0.2s cubic-bezier(.2,.9,.3,1.2); pointer-events: none;
+}
+.d4-stamp.show { opacity: 0.85; transform: rotate(-10deg) scale(1); }
+
+/* D4-B: Physical Rupee Note Bundles */
+.notes-tray { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.pile-box { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pile-lbl { font-size: 10.5px; color: var(--sub); font-weight: 700; }
+.bundle-row { display: flex; gap: 6px; }
+.note-bundle {
+  border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: 900; cursor: pointer;
+  border: 1.5px solid rgba(42,30,20,0.38); position: relative; transition: transform 0.16s ease, opacity 0.16s ease;
+  box-shadow: 0 3px 0 rgba(42,30,20,0.22);
+}
+.note-bundle.n1k { background: #E9DEC2; color: #543D22; }
+.note-bundle.n5k { background: #D7E8D4; color: #215435; }
+.note-bundle.n10k { background: #F5DEC9; color: #7C3914; }
+.note-bundle.sent { transform: translateY(-6px); box-shadow: 0 6px 12px rgba(15,111,140,0.28); outline: 2px solid var(--peacock); }
+.chalk-div { width: 2px; height: 42px; background: repeating-linear-gradient(to bottom, #9A8976 0 4px, transparent 4px 8px); }
+
+/* D4-C: 4 Milestone Wax Stamps on the Passbook Bar */
+.mile-row { display: flex; justify-content: space-between; align-items: center; position: relative; height: 22px; }
+.mile-line { position: absolute; left: 0; right: 0; top: 10px; height: 5px; background: #EAE0CA; border-radius: 4px; }
+.mile-fill { position: absolute; left: 0; top: 10px; height: 5px; background: var(--green); border-radius: 4px; transition: width 0.2s ease; }
+.m-seal {
+  position: relative; z-index: 2; width: 22px; height: 22px; border-radius: 50%;
+  background: #F4E8CF; border: 1.5px solid rgba(42,30,20,0.3); font-size: 8.5px; font-weight: 900;
+  color: var(--sub); display: flex; align-items: center; justify-content: center;
+}
+.m-seal.lit { background: var(--green); border-color: #215E3A; color: #fff; }
+.snap-row { display: flex; gap: 8px; margin-bottom: 10px; }
+.snap-btn {
+  background: var(--paperCell); border: 1.5px solid rgba(42,30,20,0.22); color: var(--ink);
+  border-radius: 99px; padding: 5px 13px; font-family: var(--ui); font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.snap-btn.on { background: var(--peacock); color: #fff; border-color: var(--peacock); }
+
+.save-bar {
+  position: fixed; bottom: 14px; right: 20px; background: #1e3324; color: #9cf0a9; border: 1px solid #3b6d46;
+  padding: 9px 16px; border-radius: 99px; font-size: 13px; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,0.5); z-index: 60;
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <h1>Muttu's Shopkeeper Decisions · 3 Distinct High-Craft Options per Screen</h1>
+    <p>Every option sits directly on the <b>exact 1280×640 Unity screen</b>. Switch <b>Before | Opt A | Opt B | Opt C</b> on each screen, test the live interactions inside the game frame, and click <b>Pick Winner</b> on your favorite take for each screen.</p>
+  </div>
+
+  <!-- ================= D1: COUNTER ================= -->
+  <div class="sec" id="sec-D1">
+    <div class="sec-head">
+      <div class="stitle"><span class="code">D1</span><h2>Counter Negotiation</h2><span class="picked-tag" id="tag-D1"></span></div>
+      <div class="mode-bar">
+        <div class="seg" id="seg-D1">
+          <button class="before" onclick="showOpt('D1','before',this)">Before</button>
+          <button onclick="showOpt('D1','A',this)">Opt A · Margin Pills</button>
+          <button class="active" onclick="showOpt('D1','B',this)">Opt B · Muttu Replies</button>
+          <button onclick="showOpt('D1','C',this)">Opt C · Wax &amp; Swatch</button>
+        </div>
+        <button class="pick-btn" id="pick-D1" onclick="pickWinner('D1')">Pick Opt B ★</button>
+      </div>
+    </div>
+    <div class="frame-outer">
+      <div class="stage">
+        <img class="base" src="./bg/before_counter.jpg" alt="Counter base">
+        <!-- D1-A -->
+        <div class="opt-layer" id="D1-A">
+          <div class="d1-speech"><div class="spk">GANGAVVA</div><div class="say" id="d1aSay">My old rolling pin cracked this morning. I roll forty rotti a day, magu. I need a new one by <b>evening</b>.</div></div>
+          <div class="d1-strip">
+            <div class="d1-cell"><div class="k">MAKE</div><div class="v">Chapati rolling pin</div></div>
+            <div class="d1-cell"><div class="k">PAYS UP TO</div><div class="v" id="d1aVal"><span class="rcoin">₹</span><span id="d1aAmt">2,700</span></div><button class="mini-pill" id="d1aP" onclick="togD1A('p')">3★ +25%</button></div>
+            <div class="d1-cell"><div class="k">WISHES</div><div class="v" id="d1aW">Mango</div><button class="mini-pill" id="d1aT" onclick="togD1A('t')">↗ Teak</button></div>
+          </div>
+          <div class="d1-whisper" id="d1aWh">Quiet margin pills inside the existing cells · zero extra height.</div>
+          <div class="d1-btns"><button class="u-btn wood">Not Now</button><button class="u-btn marigold">Accept</button></div>
+        </div>
+        <!-- D1-B: Muttu Replies (DEFAULT SHOWN — HIGH TEMP) -->
+        <div class="opt-layer show" id="D1-B">
+          <div class="d1-speech"><div class="spk">GANGAVVA</div><div class="say" id="d1bSay">My old rolling pin cracked this morning. I roll forty rotti a day, magu. I need a new one by <b>evening</b>.</div></div>
+          <div class="d1b-muttu-row">
+            <div class="d1b-summary">
+              <span><b>Chapati rolling pin</b> · <span id="d1bWood">Mango</span></span>
+              <span style="display:flex;align-items:center;gap:6px;font-weight:700;color:var(--peacock);"><span class="rcoin sm">₹</span><span id="d1bAmt">2,700</span></span>
+            </div>
+            <div class="d1b-replies">
+              <button class="muttu-chip" id="d1bC1" onclick="togD1B('stake')">“I'll stake 3★ for ₹3,375”</button>
+              <button class="muttu-chip" id="d1bC2" onclick="togD1B('teak')">“Make it in Teak? ₹3,350”</button>
+              <div class="muttu-av">M</div>
+            </div>
+          </div>
+          <div class="d1-btns"><button class="u-btn wood">Not Now</button><button class="u-btn marigold" id="d1bBtn">Shake on ₹2,700</button></div>
+        </div>
+        <!-- D1-C: Wax Seal + Wood Swatch (ZERO TEXT) -->
+        <div class="opt-layer" id="D1-C">
+          <div class="d1-speech"><div class="spk">GANGAVVA</div><div class="say" id="d1cSay">My old rolling pin cracked this morning. I roll forty rotti a day, magu. I need a new one by <b>evening</b>.</div></div>
+          <div class="d1-strip">
+            <div class="d1-cell"><div class="k">MAKE</div><div class="v">Chapati rolling pin</div></div>
+            <div class="d1-cell"><div class="k">PAYS UP TO</div><div class="v" id="d1cVal"><span class="rcoin">₹</span><span id="d1cAmt">2,700</span></div><button class="wax-btn" id="d1cWax" title="Press wax seal to guarantee 3★ (+25%)" onclick="togD1C('w')">3★</button></div>
+            <div class="d1-cell"><div class="k">WISHES</div><div class="v" id="d1cWood">Mango</div><button class="swatch-btn" id="d1cSw" title="Tap your Teak swatch to upsell (+₹650)" onclick="togD1C('s')"><span class="cnt">×3</span></button></div>
+          </div>
+          <div class="d1-whisper" id="d1cWh">Press the <b>red wax seal</b> (3★ promise) or tap your <b>Teak swatch</b> — pure physical objects, zero menus.</div>
+          <div class="d1-btns"><button class="u-btn wood">Not Now</button><button class="u-btn marigold">Accept</button></div>
+        </div>
+      </div>
+    </div>
+    <div class="opt-cards">
+      <div class="ocard" id="oc-D1-A" onclick="showOpt('D1','A')"><div class="oh"><span class="ot">A · Inked Margin Pills</span><span class="ob">Quiet</span></div><p>Tiny peacock pills tucked inside the existing `PAYS UP TO` and `WISHES` cells. Safest, least visual change.</p></div>
+      <div class="ocard viewing" id="oc-D1-B" onclick="showOpt('D1','B')"><div class="oh"><span class="ot">B · Muttu's Reply Bubbles</span><span class="ob">Highest Personality</span></div><p>Muttu talks back across the counter in his own speech chips! Gangavva reacts live and the button becomes <b>Shake on ₹3,375</b>.</p></div>
+      <div class="ocard" id="oc-D1-C" onclick="showOpt('D1','C')"><div class="oh"><span class="ot">C · Wax Seal &amp; Wood Swatch</span><span class="ob">Ultra Tactile</span></div><p>Zero extra text. Press a physical crimson <b>3★ wax seal</b> onto the slip or click your round <b>Teak wood swatch</b> (×3) right into the Wishes box.</p></div>
+    </div>
+  </div>
+
+  <!-- ================= D2: LOG YARD ================= -->
+  <div class="sec" id="sec-D2">
+    <div class="sec-head">
+      <div class="stitle"><span class="code">D2</span><h2>Log Yard Buying</h2><span class="picked-tag" id="tag-D2"></span></div>
+      <div class="mode-bar">
+        <div class="seg" id="seg-D2">
+          <button class="before" onclick="showOpt('D2','before',this)">Before</button>
+          <button onclick="showOpt('D2','A',this)">Opt A · Red Twine Lot</button>
+          <button class="active" onclick="showOpt('D2','B',this)">Opt B · Chalk Slate + Offcut Bin</button>
+          <button onclick="showOpt('D2','C',this)">Opt C · Knot vs Heartwood</button>
+        </div>
+        <button class="pick-btn" id="pick-D2" onclick="pickWinner('D2')">Pick Opt B ★</button>
+      </div>
+    </div>
+    <div class="frame-outer">
+      <div class="stage">
+        <img class="base" src="./bg/before_logyard.jpg" alt="Log Yard base">
+        <!-- D2-A: Red Twine Lot -->
+        <div class="opt-layer" id="D2-A">
+          <div class="d2-cash"><span class="rcoin sm">₹</span> <span id="d2aCash">2,090</span></div>
+          <svg class="d2-twine" viewBox="0 0 158 126" onclick="selD2A('lot')">
+            <path d="M 18 74 Q 78 52 142 74" fill="none" stroke="#B63A2E" stroke-width="5.5" stroke-linecap="round"/>
+            <circle cx="79" cy="64" r="6" fill="#B63A2E"/>
+            <path d="M 79 68 L 69 92 M 79 68 L 89 90" stroke="#B63A2E" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <div class="d2-tag" onclick="selD2A('lot')"><span class="t1">Teak · ₹245</span><span class="t2">Lot of 3 · ₹560</span></div>
+          <div class="d2-slip">
+            <h4>Teak</h4><div class="sub">Oily and golden. Cuts clean and barely moves.</div>
+            <div class="d2-seg">
+              <div class="d2-opt" id="d2ao1" onclick="selD2A('one')"><span class="a">1 blank</span><span class="b">₹245</span></div>
+              <div class="d2-opt on" id="d2ao3" onclick="selD2A('lot')"><span class="a">Bundle of 3</span><span class="b">₹560 · Save ₹175</span></div>
+            </div>
+            <button class="u-btn marigold" style="width:100%;" id="d2aBtn" onclick="buyD2A()">Buy bundle · ₹560</button>
+          </div>
+        </div>
+        <!-- D2-B: Chalk Slate + Existing 3D Bucket Offcut Mystery Bin -->
+        <div class="opt-layer show" id="D2-B">
+          <div class="d2-cash"><span class="rcoin sm">₹</span> <span id="d2bCash">2,090</span></div>
+          <div class="chalk-slate">
+            <span>Today's lorry: <b>Teak 3-lot ₹560</b></span>
+            <span style="opacity:0.45">|</span>
+            <span>Offcut bucket: <b>2 mystery blanks ₹140</b></span>
+          </div>
+          <svg class="d2-twine" viewBox="0 0 158 126">
+            <path d="M 18 74 Q 78 52 142 74" fill="none" stroke="#B63A2E" stroke-width="5" stroke-linecap="round"/>
+            <circle cx="79" cy="64" r="5.5" fill="#B63A2E"/>
+          </svg>
+          <div class="d2-tag"><span class="t1">Teak · ₹245</span><span class="t2">Lot of 3 · ₹560</span></div>
+          <!-- Points directly at the REAL 3D wooden bucket already sitting bottom-right of Log Yard! -->
+          <div class="bucket-tag" onclick="buyBucket()">
+            <div class="bt">Patil's Offcut Bucket</div>
+            <div class="bs" id="d2bMsg">2 random seasoned blanks left from the sawmill. Could be Shisham or Rosewood!</div>
+            <button class="u-btn marigold" style="width:100%; height:34px; font-size:13px;" id="d2bBtn">Grab 2 blanks · ₹140</button>
+          </div>
+        </div>
+        <!-- D2-C: Grain Inspection (Regular vs Heartwood Cut) -->
+        <div class="opt-layer" id="D2-C">
+          <div class="d2-cash"><span class="rcoin sm">₹</span> <span id="d2cCash">2,090</span></div>
+          <div class="d2-slip" style="width:318px;">
+            <h4>Inspect Teak Cut</h4>
+            <div class="sub">Pick your log from the stack — cheap sapwood or spotless heartwood.</div>
+            <div class="d2-seg">
+              <div class="d2-opt" id="d2co1" onclick="selD2C('reg')"><span class="a">Mill Cut · ₹245</span><span class="b" style="color:#B63A2E;">May hide a knot</span></div>
+              <div class="d2-opt on" id="d2co2" onclick="selD2C('heart')"><span class="a">Heartwood · ₹340</span><span class="b">Zero knots · +10% tip</span></div>
+            </div>
+            <button class="u-btn marigold" style="width:100%;" id="d2cBtn">Take Heartwood · ₹340</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="opt-cards">
+      <div class="ocard" id="oc-D2-A" onclick="showOpt('D2','A')"><div class="oh"><span class="ot">A · Red Cotton Twine Lot</span><span class="ob">Clean Diegetic</span></div><p>Red twine physically wraps today's discounted 3-log stack on the 3D rack. Zero clutter, clear bulk saving.</p></div>
+      <div class="ocard viewing" id="oc-D2-B" onclick="showOpt('D2','B')"><div class="oh"><span class="ot">B · Chalk Slate + Offcut Bucket</span><span class="ob">Most Playful</span></div><p>Uses the <b>real 3D bucket already sitting bottom-right</b> of the Log Yard as Patil's ₹140 mystery offcut bin! Daily surprise reward.</p></div>
+      <div class="ocard" id="oc-D2-C" onclick="showOpt('D2','C')"><div class="oh"><span class="ot">C · Mill Cut vs Heartwood</span><span class="ob">Craft Skill</span></div><p>Risk a cheaper log that might hide a knot you must slide into waste, or pay extra for guaranteed knot-free heartwood (+10% luster tip).</p></div>
+    </div>
+  </div>
+
+  <!-- ================= D3: DELIVERY CARD ================= -->
+  <div class="sec" id="sec-D3">
+    <div class="sec-head">
+      <div class="stitle"><span class="code">D3</span><h2>Delivery Card</h2><span class="picked-tag" id="tag-D3"></span></div>
+      <div class="mode-bar">
+        <div class="seg" id="seg-D3">
+          <button class="before" onclick="showOpt('D3','before',this)">Before</button>
+          <button onclick="showOpt('D3','A',this)">Opt A · One-Line Tally</button>
+          <button class="active" onclick="showOpt('D3','B',this)">Opt B · Visual Margin Bar</button>
+          <button onclick="showOpt('D3','C',this)">Opt C · Hold for Jatre</button>
+        </div>
+        <button class="pick-btn" id="pick-D3" onclick="pickWinner('D3')">Pick Opt B ★</button>
+      </div>
+    </div>
+    <div class="frame-outer">
+      <div class="stage">
+        <img class="base" src="./bg/before_delivery.jpg" alt="Delivery base">
+        <!-- D3-A: One-Line Tally -->
+        <div class="opt-layer" id="D3-A">
+          <div class="d3-stars">
+            <button class="d3-star lit" onclick="setD3A(1)">★</button><button class="d3-star lit" onclick="setD3A(2)">★</button><button class="d3-star lit" onclick="setD3A(3)">★</button>
+          </div>
+          <div class="d3-paid">
+            <div class="d3-tally" id="d3aTally"><span class="big"><span class="rcoin">₹</span> 2,700</span><span class="plus">+270 tip</span><span class="minus">−65 wood</span><span class="eq">₹2,905 to tin</span></div>
+            <div style="font-size:12px; color:var(--sub);" id="d3aSub">3★ full pay + craft tip · Click stars on left to compare</div>
+          </div>
+        </div>
+        <!-- D3-B: Visual Profit Bar (SHOW, DON'T TELL) -->
+        <div class="opt-layer show" id="D3-B">
+          <div class="d3-stars">
+            <button class="d3-star lit" id="b3s1" onclick="setD3B(1)">★</button><button class="d3-star lit" id="b3s2" onclick="setD3B(2)">★</button><button class="d3-star lit" id="b3s3" onclick="setD3B(3)">★</button>
+          </div>
+          <div class="d3-paid">
+            <div class="coin-bar-wrap">
+              <div class="coin-bar">
+                <div class="cb-wood" id="cbW" style="width:12%"></div>
+                <div class="cb-earn" id="cbE" style="width:76%"></div>
+                <div class="cb-tip" id="cbT" style="width:12%"></div>
+              </div>
+              <div class="cb-labels">
+                <span style="color:var(--red);font-weight:700;" id="cbWL">−₹245 Teak</span>
+                <span style="font-weight:700;" id="cbEL">₹2,700 order</span>
+                <span style="color:var(--green);font-weight:700;" id="cbTL">+₹270 tip</span>
+                <span style="color:var(--peacock);font-weight:900;" id="cbNet">→ ₹2,725 tin</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <!-- D3-C: Hold for Jatre Strategic Dilemma (3★ pieces) -->
+        <div class="opt-layer" id="D3-C">
+          <div class="jatre-ribbon">★ 3★ SHOWPIECE</div>
+          <div class="d3-stars">
+            <button class="d3-star lit">★</button><button class="d3-star lit">★</button><button class="d3-star lit">★</button>
+          </div>
+          <div class="d3-paid">
+            <div class="d3-tally"><span class="big"><span class="rcoin">₹</span> 2,700</span><span class="plus">+270 tip</span><span class="minus">−65 wood</span><span class="eq">₹2,905 to tin</span></div>
+            <div style="font-size:12px; color:var(--peacock); font-weight:700;">Worth showing at Sunday's Santhe? Holding it adds +15% to this week's Jatre Bonus!</div>
+          </div>
+          <div class="d3c-btns">
+            <button class="u-btn paper">🎪 Hold for Jatre (+15%)</button>
+            <button class="u-btn marigold">🚚 Pack and Ship · ₹2,905</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="opt-cards">
+      <div class="ocard" id="oc-D3-A" onclick="showOpt('D3','A')"><div class="oh"><span class="ot">A · One-Line Craft Tally</span><span class="ob">Minimal</span></div><p>Replaces only `Paid 1,490` with one clean inline margin equation. Calmest option, zero extra visuals.</p></div>
+      <div class="ocard viewing" id="oc-D3-B" onclick="showOpt('D3','B')"><div class="oh"><span class="ot">B · Visual Margin Bar</span><span class="ob">Show Don't Tell</span></div><p>Red sliver = wood cost, gold bar = earned pay, green cap = 3★ tip. Click the stars to watch how a bad 1★ piece makes the red wood sliver look painfully wide!</p></div>
+      <div class="ocard" id="oc-D3-C" onclick="showOpt('D3','C')"><div class="oh"><span class="ot">C · Hold 3★ for Jatre Fair</span><span class="ob">Bold Strategy</span></div><p>On 3★ showpieces, choose: cash out now, OR delay payment to display it at Sunday's Jatre Fair for +15% bonus!</p></div>
+    </div>
+  </div>
+
+  <!-- ================= D4: BANK LOAN ================= -->
+  <div class="sec" id="sec-D4">
+    <div class="sec-head">
+      <div class="stitle"><span class="code">D4</span><h2>The Bank Loan</h2><span class="picked-tag" id="tag-D4"></span></div>
+      <div class="mode-bar">
+        <div class="seg" id="seg-D4">
+          <button class="before" onclick="showOpt('D4','before',this)">Before</button>
+          <button onclick="showOpt('D4','A',this)">Opt A · Split Slider</button>
+          <button class="active" onclick="showOpt('D4','B',this)">Opt B · Slide Rupee Notes</button>
+          <button onclick="showOpt('D4','C',this)">Opt C · Milestone Wax Seals</button>
+        </div>
+        <button class="pick-btn" id="pick-D4" onclick="pickWinner('D4')">Pick Opt B ★</button>
+      </div>
+    </div>
+    <div class="frame-outer">
+      <div class="stage">
+        <img class="base" src="./bg/before_ledger.jpg" alt="Bank Loan base">
+        <!-- D4-A: Split Slider (Cleaned: Your Bank Loan, warm marigold/wood style, minimal text) -->
+        <div class="opt-layer" id="D4-A">
+          <div class="d4-hud-ring"></div>
+          <div style="position:absolute; left:364px; top:142px; width:340px; height:38px; background:var(--paper); display:flex; align-items:center;">
+            <span style="font-family:var(--serif); font-size:26px; color:var(--ink);">Your Bank Loan</span>
+          </div>
+          <div class="d4-bar">
+            <div class="d4-track" style="height:12px; border:1.5px solid rgba(42,30,20,0.45); background:#FBF4E2;">
+              <div class="d4-done" style="width:14%; background:repeating-linear-gradient(125deg, #FFB52E 0 7px, #E08A1E 7px 12px);"></div>
+              <div class="d4-prev" id="d4aP" style="width:3%; background:rgba(62,154,98,0.55);"></div>
+            </div>
+            <div class="d4-lbls"><span id="d4aL">₹84,000 cleared</span><span id="d4aR">₹4,98,000 left</span></div>
+          </div>
+          <div class="d4-stamp" id="d4aSt">CO-OP BANK · PAID</div>
+          <!-- Clean out the 3 noisy middle sentences completely (y=384..554) -->
+          <div class="d4-pay" style="top:384px; height:172px;">
+            <div style="width:420px;display:flex;justify-content:space-between;font-size:14px;margin-bottom:8px;">
+              <span style="color:var(--sub);display:flex;align-items:center;gap:5px;"><span class="rcoin sm">₹</span>Tin <b style="color:var(--ink)" id="d4aK">₹2,500</b></span>
+              <span style="color:var(--sub)">Pay <b style="color:#B4620F" id="d4aPay">₹18,000</b></span>
+            </div>
+            <input type="range" min="0" max="20500" step="500" value="18000" style="width:420px;accent-color:#C98212;margin-bottom:14px;" oninput="slideD4A(this.value)">
+            <button class="u-btn marigold" id="d4aBtn" onclick="document.getElementById('d4aSt').classList.add('show')">Pay ₹18,000</button>
+          </div>
+        </div>
+        <!-- D4-B: Physical Rupee Note Bundles (HIGH TEMP TACTILE!) -->
+        <div class="opt-layer show" id="D4-B">
+          <div class="d4-hud-ring"></div>
+          <div class="d4-bar">
+            <div class="d4-track"><div class="d4-done" style="width:14%"></div><div class="d4-prev" id="d4bP" style="width:2.5%"></div></div>
+            <div class="d4-lbls"><span id="d4bL">₹84,000 cleared (+₹15,000 on counter)</span><span id="d4bR">₹5,01,000 to go</span></div>
+          </div>
+          <div class="d4-stamp" id="d4bSt">CO-OP BANK · PAID</div>
+          <div class="d4-pay">
+            <div class="notes-tray">
+              <div class="pile-box">
+                <div class="pile-lbl">TAP BUNDLES TO PUSH ACROSS COUNTER</div>
+                <div class="bundle-row">
+                  <button class="note-bundle n10k sent" id="nb0" onclick="togNote(0,10000)">₹10,000</button>
+                  <button class="note-bundle n5k sent" id="nb1" onclick="togNote(1,5000)">₹5,000</button>
+                  <button class="note-bundle n1k" id="nb2" onclick="togNote(2,1000)">₹1,000</button>
+                  <button class="note-bundle n1k" id="nb3" onclick="togNote(3,1000)">₹1,000</button>
+                  <button class="note-bundle n1k" id="nb4" onclick="togNote(4,1000)">₹1,000</button>
+                </div>
+              </div>
+              <div class="chalk-div"></div>
+              <div style="text-align:left; font-size:12px;">
+                <div style="color:var(--sub)">Left in tin: <b style="color:var(--green)" id="d4bKeep">₹3,000</b></div>
+                <div style="color:var(--ink)">To bank: <b style="color:var(--peacock);font-size:14px;" id="d4bPay">₹15,000</b></div>
+              </div>
+            </div>
+            <button class="u-btn marigold" id="d4bBtn" onclick="document.getElementById('d4bSt').classList.add('show')">Stamp ₹15,000 receipt</button>
+          </div>
+        </div>
+        <!-- D4-C: 4 Milestone Wax Seals + Snap to Next Seal -->
+        <div class="opt-layer" id="D4-C">
+          <div class="d4-hud-ring"></div>
+          <div class="d4-bar" style="top:184px; height:46px;">
+            <div class="mile-row">
+              <div class="mile-line"></div>
+              <div class="mile-fill" id="d4cFill" style="width:25%"></div>
+              <div class="m-seal lit">0</div>
+              <div class="m-seal lit" id="ms25">25%</div>
+              <div class="m-seal">50%</div>
+              <div class="m-seal">75%</div>
+              <div class="m-seal">★</div>
+            </div>
+            <div class="d4-lbls"><span style="color:var(--green);font-weight:700;" id="d4cNote">✓ 25% early seal reached · ₹2,500 interest waived!</span><span>₹4,47,500 to go</span></div>
+          </div>
+          <div class="d4-stamp" id="d4cSt">25% SEAL · WAIVED</div>
+          <div class="d4-pay">
+            <div class="snap-row">
+              <button class="snap-btn" onclick="snapD4C(10000, this)">Pay ₹10,000</button>
+              <button class="snap-btn on" onclick="snapD4C(16000, this)">Hit 25% seal (₹16,000)</button>
+              <button class="snap-btn" onclick="snapD4C(18500, this)">Keep ₹2,000 wood</button>
+            </div>
+            <button class="u-btn marigold" id="d4cBtn" onclick="document.getElementById('d4cSt').classList.add('show')">Stamp ₹16,000 &amp; claim seal</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="opt-cards">
+      <div class="ocard" id="oc-D4-A" onclick="showOpt('D4','A')"><div class="oh"><span class="ot">A · Tin-vs-Bank Split Slider</span><span class="ob">Clean</span></div><p>Single calm split slider with live loan-bar preview. Simple, intuitive, zero learning curve.</p></div>
+      <div class="ocard viewing" id="oc-D4-B" onclick="showOpt('D4','B')"><div class="oh"><span class="ot">B · Physical Rupee Note Bundles</span><span class="ob">Most Tactile</span></div><p>Tap strapped ₹10k / ₹5k / ₹1k Indian rupee bundles to slide cash across the counter while leaving wood money in your tin! Try clicking the notes above.</p></div>
+      <div class="ocard" id="oc-D4-C" onclick="showOpt('D4','C')"><div class="oh"><span class="ot">C · Early-Pay Milestone Seals</span><span class="ob">Best Motivation</span></div><p>4 wax seals on the loan bar (`25%`, `50%`, `75%`, `PAID`). Reaching a seal early waives ₹2,500–₹5,000 bank interest with a snap-to-seal button!</p></div>
+    </div>
+  </div>
+</div>
+
+<div class="save-bar" id="saveBar">Winners picked: 0 / 4</div>
+
+<script>
+function scaleAll() {
+  document.querySelectorAll('.frame-outer').forEach(o => {
+    const st = o.querySelector('.stage');
+    if (st) st.style.transform = `scale(${o.clientWidth / 1280})`;
+  });
+}
+window.addEventListener('resize', scaleAll);
+window.addEventListener('load', scaleAll);
+setTimeout(scaleAll, 80);
+
+const viewing = { D1: 'B', D2: 'B', D3: 'B', D4: 'B' };
+let decisions = {};
+
+function showOpt(id, opt, btn) {
+  viewing[id] = opt;
+  ['A','B','C'].forEach(k => {
+    document.getElementById(`${id}-${k}`)?.classList.toggle('show', k === opt);
+    document.getElementById(`oc-${id}-${k}`)?.classList.toggle('viewing', k === opt);
+  });
+  const seg = document.getElementById(`seg-${id}`);
+  if (seg) {
+    const btns = [...seg.querySelectorAll('button')];
+    const idx = opt === 'before' ? 0 : opt === 'A' ? 1 : opt === 'B' ? 2 : 3;
+    btns.forEach((b, i) => b.classList.toggle('active', i === idx));
+  }
+  updatePickBtn(id);
+}
+
+function updatePickBtn(id) {
+  const cur = viewing[id];
+  const btn = document.getElementById(`pick-${id}`);
+  const win = decisions[id];
+  if (cur === 'before') {
+    btn.textContent = win ? `Winner: ${id}-${win}` : 'Select Opt A / B / C';
+    btn.classList.toggle('on', false);
+  } else {
+    const isWin = win === cur;
+    btn.textContent = isWin ? `Picked ${id}-${cur} ★` : `Pick Opt ${cur} ★`;
+    btn.classList.toggle('on', isWin);
+  }
+}
+
+function renderDecisions() {
+  let count = 0;
+  ['D1','D2','D3','D4'].forEach(id => {
+    const win = decisions[id];
+    const sec = document.getElementById(`sec-${id}`);
+    const tag = document.getElementById(`tag-${id}`);
+    sec.classList.toggle('picked', !!win);
+    tag.textContent = win ? `Winner: ${id}-${win}` : '';
+    ['A','B','C'].forEach(k => document.getElementById(`oc-${id}-${k}`)?.classList.toggle('winner', win === k));
+    if (win) count++;
+    updatePickBtn(id);
+  });
+  document.getElementById('saveBar').textContent = `Winners picked: ${count} / 4`;
+}
+
+async function pickWinner(id) {
+  const cur = viewing[id];
+  if (cur === 'before') return;
+  decisions[id] = decisions[id] === cur ? '' : cur;
+  renderDecisions();
+  localStorage.setItem('tc_economy_decisions', JSON.stringify(decisions));
+}
+
+// D1-A
+let d1ap = false, d1at = false;
+function togD1A(w) {
+  if (w === 'p') d1ap = !d1ap; else d1at = !d1at;
+  document.getElementById('d1aP').classList.toggle('on', d1ap);
+  document.getElementById('d1aT').classList.toggle('on', d1at);
+  let pay = (2700 + (d1at ? 650 : 0)) * (d1ap ? 1.25 : 1);
+  document.getElementById('d1aAmt').textContent = Math.round(pay).toLocaleString('en-IN');
+  document.getElementById('d1aVal').classList.toggle('boost', d1ap || d1at);
+  document.getElementById('d1aW').textContent = d1at ? 'Teak (in rack)' : 'Mango';
+  document.getElementById('d1aSay').innerHTML = d1at ? 'Teak, magu? For that price, yes — it will outlast my stove!' : 'My old rolling pin cracked this morning. I roll forty rotti a day, magu. I need a new one by <b>evening</b>.';
+}
+
+// D1-B
+let d1bs = false, d1bt = false;
+function togD1B(w) {
+  if (w === 'stake') d1bs = !d1bs; else d1bt = !d1bt;
+  document.getElementById('d1bC1').classList.toggle('on', d1bs);
+  document.getElementById('d1bC2').classList.toggle('on', d1bt);
+  let pay = Math.round((2700 + (d1bt ? 650 : 0)) * (d1bs ? 1.25 : 1));
+  document.getElementById('d1bAmt').textContent = pay.toLocaleString('en-IN');
+  document.getElementById('d1bWood').textContent = d1bt ? 'Teak (upsell)' : 'Mango';
+  document.getElementById('d1bBtn').textContent = 'Shake on ₹' + pay.toLocaleString('en-IN');
+  document.getElementById('d1bSay').innerHTML = (d1bs && d1bt)
+    ? 'Bold boy! Teak AND three stars? Bring it by <b>evening</b> and the full ₹' + pay.toLocaleString('en-IN') + ' is yours.'
+    : d1bs ? 'A three-star promise? Fine, Muttu — hit the mark for <b>₹3,375</b>, or I pay ₹1,620!'
+    : d1bt ? 'Teak? Yes, magu — my daughter will still be rolling rotti on it!'
+    : 'My old rolling pin cracked this morning. I roll forty rotti a day, magu. I need a new one by <b>evening</b>.';
+}
+
+// D1-C
+let d1cw = false, d1cs = false;
+function togD1C(w) {
+  if (w === 'w') d1cw = !d1cw; else d1cs = !d1cs;
+  document.getElementById('d1cWax').classList.toggle('on', d1cw);
+  document.getElementById('d1cSw').classList.toggle('on', d1cs);
+  let pay = Math.round((2700 + (d1cs ? 650 : 0)) * (d1cw ? 1.25 : 1));
+  document.getElementById('d1cAmt').textContent = pay.toLocaleString('en-IN');
+  document.getElementById('d1cVal').classList.toggle('boost', d1cw || d1cs);
+  document.getElementById('d1cWood').textContent = d1cs ? 'Teak (×3)' : 'Mango';
+}
+
+// D2-A & B & C
+let d2am = 'lot', d2ac = 2090;
+function selD2A(m) {
+  d2am = m;
+  document.getElementById('d2ao1').classList.toggle('on', m === 'one');
+  document.getElementById('d2ao3').classList.toggle('on', m === 'lot');
+  document.getElementById('d2aBtn').textContent = m === 'lot' ? 'Buy bundle · ₹560' : 'Buy 1 blank · ₹245';
+}
+function buyD2A() {
+  const c = d2am === 'lot' ? 560 : 245;
+  d2ac = d2ac >= c ? d2ac - c : 2090;
+  document.getElementById('d2aCash').textContent = d2ac.toLocaleString('en-IN');
+}
+let bktBought = false;
+function buyBucket() {
+  bktBought = !bktBought;
+  document.getElementById('d2bCash').textContent = bktBought ? '1,950' : '2,090';
+  document.getElementById('d2bMsg').textContent = bktBought ? 'Found: 1 Shisham + 1 Jackfruit blank! Added to your rack.' : '2 random seasoned blanks left from the sawmill. Could be Shisham or Rosewood!';
+  document.getElementById('d2bBtn').textContent = bktBought ? '✓ Pulled 2 blanks (Reset)' : 'Grab 2 blanks · ₹140';
+}
+function selD2C(m) {
+  document.getElementById('d2co1').classList.toggle('on', m === 'reg');
+  document.getElementById('d2co2').classList.toggle('on', m === 'heart');
+  document.getElementById('d2cBtn').textContent = m === 'heart' ? 'Take Heartwood · ₹340' : 'Take Mill Cut · ₹245';
+}
+
+// D3-A & B
+function setD3A(n) {
+  const m = {
+    1: ['<span class="big"><span class="rcoin">₹</span> 1,490</span><span class="minus">−65 wood</span><span class="eq">₹1,425 to tin</span>', '1★ of ₹2,700 · no tip'],
+    2: ['<span class="big"><span class="rcoin">₹</span> 2,160</span><span class="minus">−65 wood</span><span class="eq">₹2,095 to tin</span>', '2★ of ₹2,700 · honest work'],
+    3: ['<span class="big"><span class="rcoin">₹</span> 2,700</span><span class="plus">+270 tip</span><span class="minus">−65 wood</span><span class="eq">₹2,905 to tin</span>', '3★ full pay + craft tip'],
+  }[n];
+  document.getElementById('d3aTally').innerHTML = m[0];
+  document.getElementById('d3aSub').textContent = m[1];
+}
+function setD3B(n) {
+  [1,2,3].forEach(i => document.getElementById('b3s'+i).classList.toggle('lit', i <= n));
+  const m = {
+    1: { w: 28, e: 72, t: 0, el: '₹1,490 order', tl: 'No tip', net: '→ ₹1,245 tin' },
+    2: { w: 16, e: 84, t: 0, el: '₹2,160 order', tl: 'No tip', net: '→ ₹1,915 tin' },
+    3: { w: 12, e: 76, t: 12, el: '₹2,700 order', tl: '+₹270 tip', net: '→ ₹2,725 tin' },
+  }[n];
+  document.getElementById('cbW').style.width = m.w + '%';
+  document.getElementById('cbE').style.width = m.e + '%';
+  document.getElementById('cbT').style.width = m.t + '%';
+  document.getElementById('cbEL').textContent = m.el;
+  document.getElementById('cbTL').textContent = m.tl;
+  document.getElementById('cbNet').textContent = m.net;
+}
+
+// D4-A, B, C
+function slideD4A(v) {
+  const p = Number(v), k = 20500 - p;
+  document.getElementById('d4aK').textContent = '₹' + k.toLocaleString('en-IN');
+  document.getElementById('d4aPay').textContent = '₹' + p.toLocaleString('en-IN');
+  document.getElementById('d4aBtn').textContent = p > 0 ? 'Pay ₹' + p.toLocaleString('en-IN') : 'Keep in tin';
+  document.getElementById('d4aP').style.width = (p / 600000 * 100).toFixed(1) + '%';
+  document.getElementById('d4aL').textContent = `₹84,000 cleared (+₹${p.toLocaleString('en-IN')})`;
+  document.getElementById('d4aR').textContent = `₹${(516000 - p).toLocaleString('en-IN')} left`;
+}
+const noteVals = [10000, 5000, 1000, 1000, 1000];
+const noteOn = [true, true, false, false, false];
+function togNote(i) {
+  noteOn[i] = !noteOn[i];
+  document.getElementById('nb'+i).classList.toggle('sent', noteOn[i]);
+  const pay = noteVals.reduce((s, v, idx) => s + (noteOn[idx] ? v : 0), 0);
+  const keep = 18000 - pay;
+  document.getElementById('d4bPay').textContent = '₹' + pay.toLocaleString('en-IN');
+  document.getElementById('d4bKeep').textContent = '₹' + keep.toLocaleString('en-IN');
+  document.getElementById('d4bBtn').textContent = pay ? `Stamp ₹${pay.toLocaleString('en-IN')} receipt` : 'Keep all in tin';
+  document.getElementById('d4bP').style.width = (pay / 600000 * 100).toFixed(1) + '%';
+  document.getElementById('d4bL').textContent = `₹84,000 cleared (+₹${pay.toLocaleString('en-IN')} on counter)`;
+  document.getElementById('d4bR').textContent = `₹${(516000 - pay).toLocaleString('en-IN')} to go`;
+  document.getElementById('d4bSt').classList.remove('show');
+}
+function snapD4C(amt, btn) {
+  btn.parentElement.querySelectorAll('.snap-btn').forEach(b => b.classList.remove('on'));
+  btn.classList.add('on');
+  const hit = amt >= 16000;
+  document.getElementById('d4cFill').style.width = hit ? '25%' : '22%';
+  document.getElementById('ms25').classList.toggle('lit', hit);
+  document.getElementById('d4cNote').textContent = hit ? '✓ 25% early seal reached · ₹2,500 interest waived!' : '₹6,000 more reaches the 25% early-pay seal';
+  document.getElementById('d4cBtn').textContent = hit ? `Stamp ₹${amt.toLocaleString('en-IN')} & claim seal` : `Stamp ₹${amt.toLocaleString('en-IN')}`;
+}
+
+Promise.resolve({json:()=>JSON.parse(localStorage.getItem('tc_economy_decisions')||'null')}).then(r=>r.json()).then(loc=>loc||fetch('./data/economy_decisions.json').then(r=>r.json())).then(d => { decisions = d || {}; renderDecisions(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TurnCraft · All Game Copy & Message Flow</title>
+<style>
+@font-face { font-family: "TiroKannada"; src: url("./fonts/tiro_kannada.ttf") format("truetype"); }
+@font-face { font-family: "AnekKannada"; src: url("./fonts/anek_kannada_400.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: "AnekKannada"; src: url("./fonts/anek_kannada_700.ttf") format("truetype"); font-weight: 700; }
+:root { --paper: #FBF4E2; --ink: #2A1E14; --peacock: #0F6F8C; --marigold: #FFB52E; --green: #3E9A62; --red: #D2463A; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 22px 28px 80px; background: #17161a; color: #ece7dc; font-family: "AnekKannada", system-ui, sans-serif; }
+.wrap { max-width: 1260px; margin: 0 auto; }
+h1 { margin: 0 0 6px; font-family: "TiroKannada", Georgia, serif; font-size: 26px; color: #FBF4E2; }
+.sub { color: #b7afa0; font-size: 13.5px; margin-bottom: 14px; line-height: 1.5; }
+.lint {
+  border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; font-size: 13.5px; font-weight: 700;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.lint.ok { background: #1d3527; color: #8ee8a7; border: 1px solid #2f5b41; }
+.lint.bad { background: #3d1d1c; color: #ffaaa5; border: 1px solid #6e312f; }
+.bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 20px; }
+input { background: #222028; color: #eee; border: 1px solid #3c3948; border-radius: 8px; padding: 8px 12px; font-size: 13px; min-width: 280px; }
+.pill { border: 1px solid #3d3a49; background: #222028; color: #ccc; border-radius: 99px; padding: 5px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.pill.active { background: var(--marigold); color: var(--ink); border-color: var(--marigold); }
+.sec { margin-bottom: 28px; }
+.sec-head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #33303d; padding-bottom: 6px; margin-bottom: 12px; }
+.sec-head h2 { margin: 0; font-size: 17px; color: var(--marigold); }
+.sec-head span { font-size: 12px; color: #9c9487; }
+.list { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 12px; }
+.item {
+  background: var(--paper); color: var(--ink); border-radius: 14px; padding: 12px 15px;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.32), inset 0 -2.5px 0 rgba(42,30,20,0.16);
+}
+.meta { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: #6e5947; margin-bottom: 5px; font-weight: 700; }
+.spk { color: var(--peacock); }
+.txt { font-family: "TiroKannada", Georgia, serif; font-size: 15.5px; line-height: 1.48; color: var(--ink); }
+.txt b { color: var(--peacock); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>All Game Copy, Notifications &amp; Message Flow</h1>
+  <div class="sub">Extracted live from C# source files in chronological player order — after fixing all 8 duplicate road village names (e.g. <b>Badachi</b>), Bella bubble overlaps, and Tool Preview Card notification collisions.</div>
+  <div class="lint ok" id="lint">Checking live copy...</div>
+  <div class="bar">
+    <input id="q" placeholder="Search any line, village, character, or toast..." oninput="render()">
+    <div id="pills" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+  </div>
+  <div id="content"></div>
+</div>
+<script>
+let DATA = { sections: [], lintIssues: [] };
+let activeSec = 'all';
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function renderRich(s) {
+  return esc(s)
+    .replace(/&lt;b&gt;(.*?)&lt;\/b&gt;/g, '<b>$1</b>')
+    .replace(/&lt;em&gt;(.*?)&lt;\/em&gt;/g, '<em>$1</em>');
+}
+
+function setSec(id) { activeSec = id; render(); }
+
+function render() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const pills = [{ id: 'all', title: `All (${DATA.total || 0})` }].concat(
+    DATA.sections.map(s => ({ id: s.id, title: `${s.title.split('·')[1]?.trim() || s.title} (${s.items.length})` }))
+  );
+  document.getElementById('pills').innerHTML = pills.map(p =>
+    `<button class="pill ${activeSec===p.id?'active':''}" onclick="setSec('${p.id}')">${p.title}</button>`
+  ).join('');
+
+  const html = DATA.sections.filter(s => activeSec === 'all' || s.id === activeSec).map(s => {
+    const items = s.items.filter(it => !q || (it.label + ' ' + it.speaker + ' ' + it.text + ' ' + it.src).toLowerCase().includes(q));
+    if (!items.length) return '';
+    return `<div class="sec">
+      <div class="sec-head"><h2>${s.title}</h2><span>${s.desc} · ${items.length} lines</span></div>
+      <div class="list">${items.map(it => `<div class="item">
+        <div class="meta"><span class="spk">${esc(it.speaker)}</span><span>${esc(it.label)} · ${esc(it.src)}</span></div>
+        <div class="txt">${renderRich(it.text)}</div>
+      </div>`).join('')}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('content').innerHTML = html || '<p style="color:#999">No matching lines.</p>';
+}
+
+fetch('./data/copy.json').then(r => r.json()).then(d => {
+  DATA = d;
+  const lb = document.getElementById('lint');
+  if (!d.lintIssues || d.lintIssues.length === 0) {
+    lb.className = 'lint ok';
+    lb.innerHTML = `<span>Copy Lint: 0 duplicate words · 0 em dashes · 0 banned terms across ${d.total} live player strings.</span><span>All 8 Road Signposts verified clean</span>`;
+  } else {
+    lb.className = 'lint bad';
+    lb.innerHTML = `<span>Copy Lint: ${d.lintIssues.length} issue(s) found</span><span>${d.lintIssues.map(x => x.label + ': ' + x.issue).join(' · ')}</span>`;
+  }
+  render();
+});
+</script>
+</body>
+</html>

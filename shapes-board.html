@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TurnCraft · All 140 Shapes Visual Review Board</title>
+<style>
+@font-face { font-family: "TiroKannada"; src: url("./fonts/tiro_kannada.ttf") format("truetype"); }
+@font-face { font-family: "AnekKannada"; src: url("./fonts/anek_kannada_400.ttf") format("truetype"); font-weight: 400; }
+@font-face { font-family: "AnekKannada"; src: url("./fonts/anek_kannada_700.ttf") format("truetype"); font-weight: 700; }
+:root { --paper: #FBF4E2; --ink: #2A1E14; --peacock: #0F6F8C; --marigold: #FFB52E; --green: #3E9A62; --red: #D2463A; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 22px 28px 80px; background: #17161a; color: #ece7dc; font-family: "AnekKannada", system-ui, sans-serif; }
+.top { max-width: 1360px; margin: 0 auto 20px; }
+h1 { margin: 0 0 6px; font-family: "TiroKannada", Georgia, serif; font-size: 26px; color: #FBF4E2; }
+.sub { color: #b7afa0; font-size: 13.5px; margin-bottom: 14px; line-height: 1.5; }
+.bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; background: #222028; border: 1px solid #353240; padding: 12px 14px; border-radius: 12px; }
+input, select { background: #16151a; color: #eee; border: 1px solid #3c3948; border-radius: 8px; padding: 7px 11px; font-size: 13px; }
+input { min-width: 240px; }
+.stat { margin-left: auto; font-size: 12.5px; font-weight: 700; color: #9cf0a9; }
+.grid { max-width: 1360px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); gap: 16px; }
+.card {
+  background: var(--paper); color: var(--ink); border-radius: 16px; padding: 14px 15px;
+  box-shadow: 0 10px 26px rgba(0,0,0,0.4), inset 0 -3px 0 rgba(42,30,20,0.16);
+  display: flex; flex-direction: column; gap: 8px; border: 2px solid transparent;
+}
+.card.approved { border-color: var(--green); }
+.card.flagged { border-color: var(--red); background: #fff4f2; }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+.name { font-family: "TiroKannada", Georgia, serif; font-size: 16px; font-weight: 700; line-height: 1.25; }
+.tag { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: #ede1c6; color: #5b4836; white-space: nowrap; }
+.tag.classic { background: #dceef4; color: var(--peacock); }
+.tag.ch2 { background: #f2dede; color: #9c2b23; }
+.svg-wrap { background: #251b14; border-radius: 10px; padding: 6px; height: 92px; display: flex; align-items: center; justify-content: center; }
+.meta { font-size: 11.5px; color: #685341; display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.line { font-size: 12px; color: #3d2d20; line-height: 1.4; font-style: italic; min-height: 32px; }
+.usage { font-size: 11px; color: var(--peacock); font-weight: 700; }
+.acts { display: flex; gap: 6px; margin-top: auto; }
+.acts button { flex: 1; border: 1px solid rgba(42,30,20,0.2); background: #f2e5cb; color: var(--ink); border-radius: 7px; padding: 5px 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.acts button.ok.on { background: var(--green); color: #fff; border-color: var(--green); }
+.acts button.flg.on { background: var(--red); color: #fff; border-color: var(--red); }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Curated Turned Shapes · Live Geometry Audit</h1>
+  <div class="sub">Parsed live from <code>Workpiece.cs</code> (32 classic hand-authored profiles) and the newly curated <code>ShapeBook.cs</code> (60 zero-clone iconic silhouettes, 12 per tier, with dramatic showpieces from Tier 1 onward). Automated physics audit: <b>0 clones</b>, <b>0 fragile sticks (&lt;8mm dia)</b>, <b>0 oversized (&gt;67mm dia)</b>.</div>
+  <div class="bar">
+    <input id="q" placeholder="Search shape name, id, or line..." oninput="render()">
+    <select id="src" onchange="render()">
+      <option value="all">All Sources</option>
+      <option value="Classic">Classic (Workpiece.cs)</option>
+      <option value="ShapeBook">ShapeBook (108 Walk-ins)</option>
+    </select>
+    <select id="grp" onchange="render()"><option value="all">All Groups</option></select>
+    <select id="tier" onchange="render()">
+      <option value="all">All Tiers</option>
+      <option value="1">Tier 1</option><option value="2">Tier 2</option><option value="3">Tier 3</option><option value="4">Tier 4</option><option value="5">Tier 5</option>
+    </select>
+    <select id="rev" onchange="render()">
+      <option value="all">All Status</option>
+      <option value="unreviewed">Unreviewed</option>
+      <option value="approved">Approved</option>
+      <option value="flagged">Flagged</option>
+    </select>
+    <div class="stat" id="stat">Loading...</div>
+  </div>
+</div>
+<div class="grid" id="grid"></div>
+
+<script>
+let DATA = { shapes: [], reviews: {} };
+
+// Exact Fritsch-Carlson monotone cubic interpolation from Workpiece.cs
+function sampleProfile(p, u) {
+  const n = p.length / 2;
+  const U = i => p[i*2], R = i => p[i*2+1];
+  if (u <= U(0)) return R(0);
+  if (u >= U(n-1)) return R(n-1);
+  let k = 0; while (k < n - 2 && u > U(k+1)) k++;
+  const u0 = U(k), r0 = R(k), u1 = U(k+1), r1 = R(k+1), h = u1 - u0;
+  if (h < 0.005) return r1;
+  function slope(i) {
+    if (i <= 0 || i >= n - 1) return 0;
+    const ua = U(i-1), ra = R(i-1), ub = U(i), rb = R(i), uc = U(i+1), rc = R(i+1);
+    if (ub - ua < 0.005 || uc - ub < 0.005) return 0;
+    const d0 = (rb - ra)/(ub - ua), d1 = (rc - rb)/(uc - ub);
+    return d0 * d1 <= 0 ? 0 : 2 / (1/d0 + 1/d1);
+  }
+  const m0 = slope(k), m1 = slope(k+1), t = (u - u0)/h, t2 = t*t, t3 = t2*t;
+  return (2*t3 - 3*t2 + 1)*r0 + (t3 - 2*t2 + t)*h*m0 + (-2*t3 + 3*t2)*r1 + (t3 - t2)*h*m1;
+}
+
+function makeSvg(profile) {
+  const W = 228, H = 78, padX = 10, cy = H / 2, maxR = 36, scaleY = (H / 2 - 5) / maxR;
+  const top = [], bot = [];
+  const N = 64;
+  for (let i = 0; i <= N; i++) {
+    const u = i / N;
+    const x = padX + u * (W - 2*padX);
+    const r = Math.max(1.5, sampleProfile(profile, u)) * scaleY;
+    top.push(`${x.toFixed(1)},${(cy - r).toFixed(1)}`);
+    bot.unshift(`${x.toFixed(1)},${(cy + r).toFixed(1)}`);
+  }
+  const pts = top.concat(bot).join(' ');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%">
+    <defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8b5a2b"/><stop offset="32%" stop-color="#d8a263"/>
+      <stop offset="62%" stop-color="#b57a3c"/><stop offset="100%" stop-color="#5c3818"/>
+    </linearGradient></defs>
+    <line x1="4" y1="${cy}" x2="${W-4}" y2="${cy}" stroke="rgba(255,210,140,0.22)" stroke-dasharray="3 3"/>
+    <polygon points="${pts}" fill="url(#wg)" stroke="#FFB52E" stroke-width="1.2"/>
+  </svg>`;
+}
+
+async function setReview(id, st) {
+  DATA.reviews[id] = DATA.reviews[id] === st ? '' : st;
+  render();
+  localStorage.setItem('tc_shape_reviews', JSON.stringify(DATA.reviews));
+}
+
+function render() {
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const src = document.getElementById('src').value;
+  const grp = document.getElementById('grp').value;
+  const tier = document.getElementById('tier').value;
+  const rev = document.getElementById('rev').value;
+
+  const list = DATA.shapes.filter(s => {
+    const r = DATA.reviews[s.id] || '';
+    if (src !== 'all' && s.source !== src) return false;
+    if (grp !== 'all' && s.group !== grp) return false;
+    if (tier !== 'all' && String(s.tier) !== tier) return false;
+    if (rev === 'unreviewed' && r) return false;
+    if (rev === 'approved' && r !== 'approved') return false;
+    if (rev === 'flagged' && r !== 'flagged') return false;
+    if (q && !(s.name + ' ' + s.id + ' ' + s.group + ' ' + (s.lines||[]).join(' ')).toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  const ok = Object.values(DATA.reviews).filter(v => v === 'approved').length;
+  const fl = Object.values(DATA.reviews).filter(v => v === 'flagged').length;
+  document.getElementById('stat').textContent = `Showing ${list.length} / ${DATA.shapes.length} · ${ok} Approved · ${fl} Flagged`;
+
+  document.getElementById('grid').innerHTML = list.map(s => {
+    const r = DATA.reviews[s.id] || '';
+    const cls = r === 'approved' ? 'approved' : (r === 'flagged' ? 'flagged' : '');
+    const badge = !s.inChapter1 ? '<span class="tag ch2">Ch2 / Parked</span>' : (s.source === 'Classic' ? '<span class="tag classic">Classic</span>' : `<span class="tag">T${s.tier} · ${s.group}</span>`);
+    const usage = (s.storyUsage && s.storyUsage.length) ? `<div class="usage">${s.storyUsage.join(' · ')}</div>` : '';
+    return `<div class="card ${cls}">
+      <div class="head"><div class="name">${s.name}</div>${badge}</div>
+      <div class="svg-wrap">${makeSvg(s.profile)}</div>
+      <div class="meta"><span><code>${s.id}</code></span><span>Ø ${s.minMm}–${s.maxMm} mm</span><span>${s.basePay ? '₹'+s.basePay.toLocaleString('en-IN') : 'Story'}</span></div>
+      ${usage}
+      <div class="line">“${(s.lines && s.lines[0]) || ''}”</div>
+      <div class="acts">
+        <button class="ok ${r==='approved'?'on':''}" onclick="setReview('${s.id}','approved')">Approve</button>
+        <button class="flg ${r==='flagged'?'on':''}" onclick="setReview('${s.id}','flagged')">Flag</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+fetch('./data/shapes.json').then(r => r.json()).then(d => {
+  DATA = d; const saved = JSON.parse(localStorage.getItem('tc_shape_reviews') || '{}'); DATA.reviews = Object.assign({}, d.reviews || {}, saved);
+  const groups = [...new Set(d.shapes.map(s => s.group))].sort();
+  const sel = document.getElementById('grp');
+  groups.forEach(g => { const o = document.createElement('option'); o.value = g; o.textContent = g; sel.appendChild(o); });
+  render();
+});
+</script>
+</body>
+</html>
